@@ -29,6 +29,11 @@
 <link href="{% static 'css/goalpulse.css' %}" rel="stylesheet">
 {% block extra_css %}{% endblock %}
 </head>
+<script>
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("{% static 'service-worker.js' %}");
+  }
+</script>
 <body>
 <button id="pwa-install-btn" style="display:none; position:fixed; bottom:20px; right:20px; z-index:9999;" class="btn btn-primary shadow">
   Install League Plus
