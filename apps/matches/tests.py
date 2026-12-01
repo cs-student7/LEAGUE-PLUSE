@@ -286,6 +286,12 @@ class FixtureCenterDataTests(SimpleTestCase):
         response = self.client.get('/')
 
         self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="live-matches"')
+        self.assertContains(response, 'id="live-matches-list"')
+        self.assertLess(
+            response.content.index(b'id="live-matches"'),
+            response.content.index(b'Matches This Week'),
+        )
         self.assertContains(response, 'Matches This Week')
         self.assertContains(response, 'Premier League')
         self.assertContains(response, 'Home FC')
@@ -310,6 +316,11 @@ class FixtureCenterDataTests(SimpleTestCase):
         response = self.client.get('/leagues/?league=39')
 
         self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="live-matches"')
+        self.assertLess(
+            response.content.index(b'id="live-matches"'),
+            response.content.index(b'class="standings-table'),
+        )
         self.assertContains(response, 'Home FC')
         self.assertContains(response, '25')
 

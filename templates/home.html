@@ -4,15 +4,14 @@
 
 {% block content %}
 <style>
-  /* Prevent sticky top LIVE bar from clipping the hero heading on mobile */
-  .gp-hero {
-    padding-top: 2.75rem;
+  .hero-title {
+    font-size: clamp(1.3rem, 5vw, 2.15rem);
+    line-height: 1.25;
   }
 
-  .hero-title {
-    font-size: clamp(1.4rem, 5.5vw, 2.25rem);
-    line-height: 1.25;
-    word-break: break-word;
+  .hero-sub {
+    color: #94a3b8;
+    font-size: 0.9rem;
   }
 
   /* Illuminate dark league & team SVGs on dark cards */
@@ -33,12 +32,12 @@
     border-color: var(--gp-primary, #38bdf8) !important;
   }
 
-  /* 3-column responsive grid prevents team names from colliding with score */
+  /* 3-column grid: Home | Compact Score | Away (prevents overlap on narrow phones) */
   .match-center-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) 68px minmax(0, 1fr);
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     width: 100%;
   }
 
@@ -46,7 +45,7 @@
   .match-team-away {
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: 6px;
     min-width: 0;
   }
 
@@ -61,70 +60,59 @@
   }
 
   .match-team-name {
-    font-size: 0.88rem;
+    font-size: 0.85rem;
     font-weight: 600;
-    line-height: 1.25;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
+    line-height: 1.2;
+    white-space: nowrap;
     overflow: hidden;
-    word-break: break-word;
+    text-overflow: ellipsis;
   }
 
   .match-center {
-    min-width: 96px;
     text-align: center;
-    flex-shrink: 0;
-    padding: 4px 6px;
+    padding: 5px 4px;
     border-radius: 8px;
-    background: rgba(15, 23, 42, 0.75);
+    background: rgba(15, 23, 42, 0.85);
   }
 
   .match-score-text {
-    font-size: 1.1rem;
+    font-size: 1.05rem;
     font-weight: 700;
     white-space: nowrap;
-    letter-spacing: 0.5px;
-  }
-
-  .match-date-pill {
-    font-size: 0.66rem;
-    white-space: nowrap;
-    padding: 2px 6px;
   }
 
   @media (min-width: 768px) {
-    .gp-hero {
-      padding-top: 1rem;
+    .match-center-row {
+      grid-template-columns: minmax(0, 1fr) 92px minmax(0, 1fr);
+      gap: 12px;
     }
     .match-team-name {
-      font-size: 1rem;
-    }
-    .match-center {
-      min-width: 120px;
+      font-size: 0.98rem;
     }
   }
 </style>
 
 <section class="gp-hero">
-  <div class="container-fluid px-3 px-lg-4 py-3 py-md-4">
-    <div class="d-flex align-items-center justify-content-between gap-3 flex-wrap">
+  <div class="container-fluid px-3 px-lg-4 pt-3 pb-2">
+    <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap">
       <div>
         <h1 class="hero-title mb-1">⚽ LEAGUE PLUS Match Center</h1>
         <p class="hero-sub mb-0">Live scores · Match timelines · Stats · Lineups · League standings</p>
       </div>
-      {% if league_live or wc_live %}
-      <span class="live-badge-large pulse-ring"><span class="live-dot"></span>LIVE NOW</span>
-      {% endif %}
+      <button id="enable-alerts-btn" type="button" class="btn btn-sm btn-outline-info">
+        <i class="bi bi-bell-fill me-1"></i>Match Alerts
+      </button>
     </div>
   </div>
 </section>
 
 <div class="container-fluid px-3 px-lg-4">
+  {% include "components/live_matches.html" %}
+
   <section class="section-block mb-4 p-2 p-sm-3">
     <div class="section-header d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-      <h2 class="section-title mb-0">
-        <i class="bi bi-trophy-fill text-warning me-2"></i>{{ league_fixtures_label|default:"Tracked Leagues" }}
+      <h2 class="section-title mb-0 fs-5">
+        <i class="bi bi-trophy-fill text-warning me-2"></i>{{ league_fixtures_label|default:"Matches This Week" }}
       </h2>
       <a href="{% url 'league-list' %}" class="btn btn-sm btn-outline-secondary">Standings for all leagues</a>
     </div>
@@ -136,34 +124,43 @@
     {% if league_today %}
       {% for m in league_today %}
       <a href="{% url 'fixture-center' m.id %}"
-         class="card bg-dark border-secondary mb-2 p-3 home-fixture-card text-decoration-none text-light">
-        <div class="d-flex justify-content-between align-items-center text-secondary small mb-2">
-          <span class="d-flex align-items-center gap-2">
+         class="card bg-dark border-secondary mb-2 p-3 home-fixture-card text-decoration-none text-light"
+         data-match-id="{{ m.id }}"
+         data-match-status="{{ m.status }}"
+         data-match-label="{{ m.homeTeam.shortName|default:m.homeTeam.name }} vs {{ m.awayTeam.shortName|default:m.awayTeam.name }}"
+         data-match-score="{{ m.score.fullTime.home|default_if_none:'-' }}-{{ m.score.fullTime.away|default_if_none:'-' }}"
+         data-match-utc="{{ m.utcDate }}">
+
+        <!-- Top Metadata Row: League Name + Date/Time + Status -->
+        <div class="d-flex justify-content-between align-items-center text-secondary small mb-2 gap-2">
+          <span class="d-flex align-items-center gap-1 text-truncate">
             {% if m.competition.emblem %}
-            <img src="{{ m.competition.emblem }}" width="20" height="20" class="comp-crest-pill" alt="" loading="lazy">
+            <img src="{{ m.competition.emblem }}" width="18" height="18" class="comp-crest-pill" alt="" loading="lazy">
             {% endif %}
-            <span>{{ m.competition.name }}</span>
+            <span class="text-truncate">{{ m.competition.name }}</span>
           </span>
-          <span class="badge {% if m.status == 'LIVE' or m.status == 'IN_PLAY' or m.status == 'PAUSED' or m.status == 'EXTRA_TIME' or m.status == 'PENALTY_SHOOTOUT' %}bg-danger{% else %}bg-secondary{% endif %}">
-            {{ m.status }}
+          <span class="d-flex align-items-center gap-2 flex-shrink-0">
+            <span style="font-size: 0.72rem;">{{ m.utcDate|slice:"5:10" }} · {{ m.utcDate|slice:"11:16" }} UTC</span>
+            <span class="badge {% if m.status == 'LIVE' or m.status == 'IN_PLAY' or m.status == 'PAUSED' or m.status == 'EXTRA_TIME' or m.status == 'PENALTY_SHOOTOUT' %}bg-danger{% else %}bg-secondary{% endif %}">
+              {{ m.status }}
+            </span>
           </span>
         </div>
+
+        <!-- Middle Match Row: Home | Compact Score | Away -->
         <div class="match-center-row">
           <div class="match-team-home">
-            <img src="{{ m.homeTeam.crest }}" width="28" height="28" alt="" class="team-crest" loading="lazy">
+            <img src="{{ m.homeTeam.crest }}" width="26" height="26" alt="" class="team-crest" loading="lazy">
             <span class="match-team-name">{{ m.homeTeam.shortName|default:m.homeTeam.name }}</span>
           </div>
           <div class="match-center">
-            <div class="match-score-text">
+            <span class="match-score-text">
               {{ m.score.fullTime.home|default_if_none:"-" }} – {{ m.score.fullTime.away|default_if_none:"-" }}
-            </div>
-            <span class="badge bg-secondary d-inline-block mt-1 match-date-pill">
-              {{ m.utcDate|slice:"0:10" }} · {{ m.utcDate|slice:"11:16" }} UTC
             </span>
           </div>
           <div class="match-team-away">
             <span class="match-team-name">{{ m.awayTeam.shortName|default:m.awayTeam.name }}</span>
-            <img src="{{ m.awayTeam.crest }}" width="28" height="28" alt="" class="team-crest" loading="lazy">
+            <img src="{{ m.awayTeam.crest }}" width="26" height="26" alt="" class="team-crest" loading="lazy">
           </div>
         </div>
       </a>
@@ -173,4 +170,76 @@
     {% endif %}
   </section>
 </div>
+
+<script>
+  (function () {
+    const alertBtn = document.getElementById("enable-alerts-btn");
+    if (!alertBtn || !("Notification" in window)) return;
+
+    function updateButtonState() {
+      if (Notification.permission === "granted") {
+        alertBtn.innerHTML = '<i class="bi bi-bell-fill text-success me-1"></i>Alerts On';
+        alertBtn.classList.replace("btn-outline-info", "btn-outline-success");
+      } else if (Notification.permission === "denied") {
+        alertBtn.innerHTML = '<i class="bi bi-bell-slash me-1"></i>Blocked';
+        alertBtn.disabled = true;
+      }
+    }
+
+    async function notifyLiveOrUpcomingMatches() {
+      if (Notification.permission !== "granted" || !("serviceWorker" in navigator)) return;
+      const reg = await navigator.serviceWorker.ready;
+      const notified = JSON.parse(localStorage.getItem("lp_notified_matches") || "{}");
+      const now = Date.now();
+      let updated = false;
+
+      document.querySelectorAll(".home-fixture-card").forEach((card) => {
+        const id = card.dataset.matchId;
+        const status = card.dataset.matchStatus;
+        const label = card.dataset.matchLabel;
+        const score = card.dataset.matchScore;
+        const kickoff = Date.parse(card.dataset.matchUtc);
+        const minsUntilKickoff = (kickoff - now) / 60000;
+
+        const isLive = ["LIVE", "IN_PLAY", "PAUSED"].includes(status);
+        const isStartingSoon = status === "TIMED" && minsUntilKickoff > 0 && minsUntilKickoff <= 30;
+        const key = `${id}_${status}_${score}`;
+
+        if ((isLive || isStartingSoon) && !notified[key]) {
+          const title = isLive ? `⚽ LIVE: ${label} (${score})` : `⏰ Kickoff Soon: ${label}`;
+          const body = isLive ? "Tap to open live match center & stats." : `Starts in ${Math.round(minsUntilKickoff)} mins.`;
+          reg.showNotification(title, {
+            body: body,
+            icon: "/static/icons/icon-192x192.png",
+            badge: "/static/icons/icon-192x192.png",
+            tag: `match-${id}`,
+            data: { url: card.getAttribute("href") }
+          });
+          notified[key] = now;
+          updated = true;
+        }
+      });
+
+      if (updated) {
+        localStorage.setItem("lp_notified_matches", JSON.stringify(notified));
+      }
+    }
+
+    alertBtn.addEventListener("click", async () => {
+      const perm = await Notification.requestPermission();
+      updateButtonState();
+      if (perm === "granted" && "serviceWorker" in navigator) {
+        const reg = await navigator.serviceWorker.ready;
+        reg.showNotification("⚽ LEAGUE PLUS Alerts Enabled", {
+          body: "You will be notified for live scores and upcoming kickoffs.",
+          icon: "/static/icons/icon-192x192.png"
+        });
+        notifyLiveOrUpcomingMatches();
+      }
+    });
+
+    updateButtonState();
+    notifyLiveOrUpcomingMatches();
+  })();
+</script>
 {% endblock %}
