@@ -30,8 +30,10 @@ class MatchListView(TemplateView):
         if league_id not in TRACKED_LEAGUES:
             league_id = None
 
+        # --- REPLACE YOUR OLD try/except BLOCK WITH THIS ---
         try:
             requested_day = date.fromisoformat(selected_date)
+            next_day = (requested_day + timedelta(days=1)).isoformat()
             competition_codes = (
                 [TRACKED_LEAGUES[league_id]['code']]
                 if league_id in TRACKED_LEAGUES
@@ -40,7 +42,7 @@ class MatchListView(TemplateView):
                 ]
             )
             api_matches = get_fd_matches_by_date(
-                selected_date, selected_date, competitions=competition_codes
+                selected_date, next_day, competitions=competition_codes
             )
             api_matches.sort(key=lambda match: match.get('utcDate', ''))
             fixtures_fallback = False
@@ -53,6 +55,15 @@ class MatchListView(TemplateView):
                 api_matches.sort(key=lambda match: match.get('utcDate', ''))
                 fixtures_fallback = bool(api_matches)
             api_error = ''
+        except requests.HTTPError as exc:
+            logger.exception("football-data HTTP error for %s", selected_date)
+            status = exc.response.status_code if exc.response is not None else 'Unknown'
+            api_matches = []
+            fixtures_fallback = False
+            api_error = (
+                f"Fixtures are unavailable (HTTP {status}). Check your API_TOKEN "
+                "and football-data.org account access, then try again."
+            )
         except (requests.RequestException, ValueError):
             logger.exception("Could not load fixtures for %s", selected_date)
             api_matches = []
@@ -61,6 +72,7 @@ class MatchListView(TemplateView):
                 "Fixtures are unavailable. Check your API_TOKEN and "
                 "football-data.org account access, then try again."
             )
+        # --- END OF REPLACEMENT ---
 
         live_statuses = {
             'LIVE', 'IN_PLAY', 'PAUSED', 'EXTRA_TIME', 'PENALTY_SHOOTOUT',
@@ -79,8 +91,6 @@ class MatchListView(TemplateView):
             1 for m in api_matches if m.get('status') in live_statuses
         )
         return ctx
-
-
 class MatchDetailView(DetailView):
     model = Match
     template_name = 'matches/detail.html'

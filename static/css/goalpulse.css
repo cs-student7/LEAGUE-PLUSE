@@ -497,3 +497,81 @@ body{background-color:var(--gp-bg);color:var(--gp-text);font-family:var(--gp-fon
 .form-w { background: rgba(46, 204, 113, 0.18); color: #2ecc71; }
 .form-d { background: rgba(149, 165, 166, 0.18); color: #95a5a6; }
 .form-l { background: rgba(231, 76, 60, 0.18); color: #e74c3c; }
+
+/* 1. Prevent header clipping on mobile */
+.page-header-title {
+    font-size: clamp(1.5rem, 6vw, 2.25rem);
+    line-height: 1.2;
+    word-break: break-word;
+}
+
+/* 2. Illuminate dark league/team SVGs (Premier League, Ligue 1, Juventus, etc.) */
+.league-emblem,
+.team-crest {
+    background-color: rgba(255, 255, 255, 0.9);
+    border-radius: 50%;
+    padding: 3px;
+    object-fit: contain;
+    flex-shrink: 0;
+}
+
+/* 3. Responsive 3-column Match Row (Left Team | Fixed Center Score | Right Team) */
+.match-row-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+}
+
+.team-side {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0; /* Critical: allows text truncation inside CSS Grid/Flex */
+}
+
+.team-side.home {
+    justify-content: flex-start;
+    text-align: left;
+}
+
+.team-side.away {
+    justify-content: flex-end;
+    text-align: right;
+}
+
+.team-name {
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.25;
+    display: -webkit-box;
+    -webkit-line-clamp: 2; /* Wraps cleanly to 2 lines max instead of colliding */
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.score-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 78px;
+    flex-shrink: 0;
+    text-align: center;
+}
+
+.score-digits {
+    font-size: 1.15rem;
+    font-weight: 700;
+    white-space: nowrap;
+    letter-spacing: 0.5px;
+}
+
+.match-time-pill {
+    font-size: 0.68rem;
+    white-space: nowrap;
+    padding: 2px 8px;
+    border-radius: 999px;
+    margin-top: 4px;
+}
